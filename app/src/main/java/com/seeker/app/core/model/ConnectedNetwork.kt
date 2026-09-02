@@ -2,7 +2,7 @@ package com.seeker.app.core.model
 
 /** Tipo di connessione di rete. */
 enum class TransportType {
-    WIFI, ETHERNET, VPN, UNKNOWN
+    WIFI, ETHERNET, VPN, CELLULAR, UNKNOWN
 }
 
 /**
@@ -33,9 +33,11 @@ data class ConnectedNetwork(
 ) {
     val isWifi: Boolean get() = transport == TransportType.WIFI
     val isEthernet: Boolean get() = transport == TransportType.ETHERNET
+    val isCellular: Boolean get() = transport == TransportType.CELLULAR
     val displayName: String get() = when {
         isWifi && ssid.isNotBlank() -> ssid
         isEthernet -> "Ethernet"
+        isCellular -> "Rete Mobile"
         else -> "Connesso"
     }
     val hasWifiInfo: Boolean get() = isWifi && bssid.isNotBlank()
@@ -136,10 +138,11 @@ data class ChannelInfo(
 data class MobileNetworkInfo(
     val simSlot: Int,               // 0 o 1
     val carrierName: String?,
-    val networkType: String?,       // LTE, NR, HSPA, etc.
+    val networkType: String?,       // 4G, 4G+, 5G, 3G, ecc.
     val signalDbm: Int?,            // dBm, solo se disponibile
     val signalLevel: Int?,          // 0-4
     val cellId: String?,            // Identificativo cella
+    val bands: List<Int>? = null,   // Bande LTE/NR attive (es. [20, 3] = Band 20 + Band 3)
     val ipAddress: String? = null,  // Indirizzo IP mobile
     val isConnected: Boolean = false,
     val iccid: String? = null,      // ICCID della SIM (univoco per SIM)

@@ -39,7 +39,11 @@ data class IntegrationsUiState(
     val omadaUsername: String = "",
     val omadaPassword: String = "",
     val omadaStatus: String? = null,
-    val omadaTesting: Boolean = false
+    val omadaTesting: Boolean = false,
+    // Omada Open API
+    val omadaAuthMode: String = "classic", // "classic" o "openapi"
+    val omadaAppId: String = "",
+    val omadaAppSecret: String = ""
 )
 
 data class MerakiOrgOption(
@@ -76,7 +80,17 @@ class IntegrationsViewModel @Inject constructor(
             val omadaUrl = securePreferences.omadaUrl.first()
             val omadaUsername = securePreferences.omadaUsername.first()
             val omadaPassword = securePreferences.omadaPassword.first()
-            _uiState.update { it.copy(omadaUrl = omadaUrl, omadaUsername = omadaUsername, omadaPassword = omadaPassword) }
+            val omadaAuthMode = securePreferences.omadaAuthMode.first()
+            val omadaAppId = securePreferences.omadaAppId.first()
+            val omadaAppSecret = securePreferences.omadaAppSecret.first()
+            _uiState.update { it.copy(
+                omadaUrl = omadaUrl,
+                omadaUsername = omadaUsername,
+                omadaPassword = omadaPassword,
+                omadaAuthMode = omadaAuthMode.ifEmpty { "classic" },
+                omadaAppId = omadaAppId,
+                omadaAppSecret = omadaAppSecret
+            )}
         }
     }
 
@@ -92,6 +106,9 @@ class IntegrationsViewModel @Inject constructor(
     fun setOmadaUrl(v: String) { _uiState.update { it.copy(omadaUrl = v) } }
     fun setOmadaUsername(v: String) { _uiState.update { it.copy(omadaUsername = v) } }
     fun setOmadaPassword(v: String) { _uiState.update { it.copy(omadaPassword = v) } }
+    fun setOmadaAuthMode(mode: String) { _uiState.update { it.copy(omadaAuthMode = mode) } }
+    fun setOmadaAppId(v: String) { _uiState.update { it.copy(omadaAppId = v) } }
+    fun setOmadaAppSecret(v: String) { _uiState.update { it.copy(omadaAppSecret = v) } }
 
     // ── Salvataggio (crittografato) ──
 
@@ -118,11 +135,20 @@ class IntegrationsViewModel @Inject constructor(
 
     fun saveOmada() {
         viewModelScope.launch {
-            securePreferences.setOmadaCredentials(
-                _uiState.value.omadaUrl.trim(),
-                _uiState.value.omadaUsername.trim(),
-                _uiState.value.omadaPassword
-            )
+            val state = _uiState.value
+            if (state.omadaAuthMode == "openapi") {
+                securePreferences.setOmadaOpenApiCredentials(
+                    state.omadaUrl.trim(),
+                    state.omadaAppId.trim(),
+                    state.omadaAppSecret
+                )
+            } else {
+                securePreferences.setOmadaCredentials(
+                    state.omadaUrl.trim(),
+                    state.omadaUsername.trim(),
+                    state.omadaPassword
+                )
+            }
             _uiState.update { it.copy(omadaStatus = "✅ Credenziali salvate") }
         }
     }
@@ -151,11 +177,20 @@ class IntegrationsViewModel @Inject constructor(
 
     fun deleteOmada() {
         viewModelScope.launch {
-            securePreferences.setOmadaCredentials("", "", "")
-            _uiState.update { it.copy(
-                omadaUrl = "", omadaUsername = "", omadaPassword = "",
-                omadaStatus = "🗑️ Credenziali eliminate"
-            )}
+            val mode = _uiState.value.omadaAuthMode
+            if (mode == "openapi") {
+                securePreferences.setOmadaOpenApiCredentials("", "", "")
+                _uiState.update { it.copy(
+                    omadaUrl = "", omadaAppId = "", omadaAppSecret = "",
+                    omadaStatus = "🗑️ Credenziali Open API eliminate"
+                )}
+            } else {
+                securePreferences.setOmadaCredentials("", "", "")
+                _uiState.update { it.copy(
+                    omadaUrl = "", omadaUsername = "", omadaPassword = "",
+                    omadaStatus = "🗑️ Credenziali eliminate"
+                )}
+            }
         }
     }
 
@@ -255,16 +290,37 @@ class IntegrationsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(omadaTesting = true, omadaStatus = "Test in corso…") }
 
-            val url = _uiState.value.omadaUrl
-            val username = _uiState.value.omadaUsername
-            val password = _uiState.value.omadaPassword
+            val state = _uiState.value
+            val url = state.omadaUrl
+            val authMode = state.omadaAuthMode
 
             if (url.isBlank()) {
                 _uiState.update { it.copy(omadaTesting = false, omadaStatus = "❌ Inserisci URL controller") }
                 return@launch
             }
 
-            val client = OmadaApiClient(url, username, password)
+            val client = if (authMode == "openapi") {
+                val appId = state.omadaAppId.trim()
+                val appSecret = state.omadaAppSecret
+                if (appId.isBlank()) {
+                    _uiState.update { it.copy(omadaTesting = false, omadaStatus = "❌ Inserisci App ID") }
+                    return@launch
+                }
+                if (appSecret.isBlank()) {
+                    _uiState.update { it.copy(omadaTesting = false, omadaStatus = "❌ Inserisci App Secret") }
+                    return@launch
+                }
+                OmadaApiClient(url, authMode = "openapi", appId = appId, appSecret = appSecret)
+            } else {
+                val username = state.omadaUsername
+                val password = state.omadaPassword
+                if (username.isBlank()) {
+                    _uiState.update { it.copy(omadaTesting = false, omadaStatus = "❌ Inserisci username") }
+                    return@launch
+                }
+                OmadaApiClient(url, username, password)
+            }
+
             val repository = OmadaRepository(client)
 
             val result = repository.testConnection()
@@ -279,7 +335,15 @@ class IntegrationsViewModel @Inject constructor(
             }
 
             if (result is com.seeker.app.data.omada.OmadaResult.Success) {
-                securePreferences.setOmadaCredentials(url, username, password)
+                if (authMode == "openapi") {
+                    securePreferences.setOmadaOpenApiCredentials(
+                        url, state.omadaAppId.trim(), state.omadaAppSecret
+                    )
+                } else {
+                    securePreferences.setOmadaCredentials(
+                        url, state.omadaUsername, state.omadaPassword
+                    )
+                }
             }
         }
     }

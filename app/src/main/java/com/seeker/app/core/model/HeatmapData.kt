@@ -1,8 +1,11 @@
 package com.seeker.app.core.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * Un punto di rilevamento sulla mappa con i risultati della scansione Wi-Fi.
  */
+@Serializable
 data class HeatmapScanPoint(
     val x: Float,                       // Posizione X sulla griglia (0..gridWidth)
     val y: Float,                       // Posizione Y sulla griglia (0..gridHeight)
@@ -13,6 +16,7 @@ data class HeatmapScanPoint(
 /**
  * Lettura di un BSSID in un punto.
  */
+@Serializable
 data class BssidReading(
     val bssid: String,
     val ssid: String,
@@ -23,6 +27,7 @@ data class BssidReading(
 /**
  * Una sessione di rilevamento heatmap.
  */
+@Serializable
 data class HeatmapSession(
     val id: String = java.util.UUID.randomUUID().toString(),
     val name: String,

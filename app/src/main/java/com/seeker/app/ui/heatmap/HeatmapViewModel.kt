@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 
 data class HeatmapUiState(
@@ -41,6 +43,11 @@ class HeatmapViewModel @Inject constructor(
     val uiState: StateFlow<HeatmapUiState> = _uiState.asStateFlow()
 
     private val wifiManager: WifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        prettyPrint = true
+    }
 
     init {
         loadSessionsList()
@@ -76,7 +83,7 @@ class HeatmapViewModel @Inject constructor(
 
             val scanResults = try {
                 wifiManager.startScan()
-                kotlinx.coroutines.delay(500) // aspetta la scansione
+                kotlinx.coroutines.delay(500)
                 wifiManager.scanResults ?: emptyList()
             } catch (e: Exception) {
                 emptyList()
@@ -108,7 +115,6 @@ class HeatmapViewModel @Inject constructor(
                 updatedAt = System.currentTimeMillis()
             )
 
-            // Trova il segnale più forte per feedback
             val bestRssi = readings.maxByOrNull { it.rssi }?.rssi
 
             _uiState.update {
@@ -127,7 +133,7 @@ class HeatmapViewModel @Inject constructor(
 
     /** Aggiorna la lista dei BSSID disponibili */
     private fun refreshAvailableBssids() {
-        val bssids = mutableMapOf<String, Pair<String, Int>>() // bssid -> (ssid, count)
+        val bssids = mutableMapOf<String, Pair<String, Int>>()
         for (point in _uiState.value.session.scanPoints) {
             for (reading in point.readings) {
                 val current = bssids[reading.bssid]
@@ -140,10 +146,21 @@ class HeatmapViewModel @Inject constructor(
                 BssidInfo(bssid = bssid, ssid = info.first, samplesCount = info.second)
             }
 
+        // Rileva la rete WiFi a cui siamo connessi e preselezionala
+        val connectedBssid = try {
+            wifiManager.connectionInfo?.bssid?.takeIf { it.isNotBlank() }
+        } catch (_: Exception) { null }
+
+        val defaultBssid = if (connectedBssid != null && sorted.any { it.bssid == connectedBssid }) {
+            connectedBssid
+        } else {
+            sorted.firstOrNull()?.bssid
+        }
+
         _uiState.update {
             it.copy(
                 availableBssids = sorted,
-                selectedBssid = it.selectedBssid ?: sorted.firstOrNull()?.bssid
+                selectedBssid = it.selectedBssid ?: defaultBssid
             )
         }
     }
@@ -174,23 +191,61 @@ class HeatmapViewModel @Inject constructor(
         _uiState.update { it.copy(cells = cells) }
     }
 
-    /** Salva la sessione corrente nelle preferenze locali (JSON) */
+    /** Salva la sessione corrente in SharedPreferences come JSON */
     fun saveSession() {
         viewModelScope.launch(Dispatchers.IO) {
-            val session = _uiState.value.session
-            // Per ora salviamo in SharedPreferences (poi si puo passare a DataStore/File)
-            val prefs = context.getSharedPreferences("heatmap_sessions", Context.MODE_PRIVATE)
-            val json = com.seeker.app.data.meraki.MerakiApiClient::class.java // placeholder
-            // TODO: serializzare e salvare la sessione
-            _uiState.update { it.copy(message = "Sessione salvata") }
-            loadSessionsList()
+            try {
+                val session = _uiState.value.session
+
+                // Carica sessioni esistenti
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val existing = loadSessionsFromPrefs(prefs).toMutableList()
+
+                // Sostituisci se già presente (stesso ID), altrimenti aggiungi
+                val idx = existing.indexOfFirst { it.id == session.id }
+                if (idx >= 0) {
+                    existing[idx] = session
+                } else {
+                    existing.add(session)
+                }
+
+                // Salva tutto
+                val encoded = json.encodeToString(existing)
+                prefs.edit().putString(PREFS_KEY, encoded).apply()
+
+                _uiState.update { it.copy(message = "Sessione salvata") }
+                loadSessionsList()
+            } catch (e: Exception) {
+                _uiState.update { it.copy(message = "Errore salvataggio: ${e.message}") }
+            }
         }
+    }
+
+    /** Rinomina la sessione corrente e la salva. */
+    fun renameAndSave(newName: String) {
+        _uiState.update { it.copy(session = it.session.copy(name = newName)) }
+        saveSession()
     }
 
     /** Carica la lista delle sessioni salvate */
     private fun loadSessionsList() {
-        // TODO: caricare da storage locale
-        _uiState.update { it.copy(savedSessions = emptyList()) }
+        try {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val sessions = loadSessionsFromPrefs(prefs)
+            _uiState.update { it.copy(savedSessions = sessions) }
+        } catch (e: Exception) {
+            _uiState.update { it.copy(savedSessions = emptyList()) }
+        }
+    }
+
+    @Suppress("SameParameterValue")
+    private fun loadSessionsFromPrefs(prefs: android.content.SharedPreferences): List<HeatmapSession> {
+        val raw = prefs.getString(PREFS_KEY, null) ?: return emptyList()
+        return try {
+            json.decodeFromString<List<HeatmapSession>>(raw)
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     /** Carica una sessione salvata */
@@ -199,11 +254,29 @@ class HeatmapViewModel @Inject constructor(
             it.copy(
                 session = session,
                 cells = emptyList(),
-                selectedBssid = null
+                selectedBssid = null,
+                message = "Sessione caricata: ${session.name}"
             )
         }
         refreshAvailableBssids()
         interpolate()
+    }
+
+    /** Elimina una sessione salvata */
+    fun deleteSavedSession(sessionId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val existing = loadSessionsFromPrefs(prefs).toMutableList()
+                existing.removeAll { it.id == sessionId }
+                val encoded = json.encodeToString(existing)
+                prefs.edit().putString(PREFS_KEY, encoded).apply()
+                loadSessionsList()
+                _uiState.update { it.copy(message = "Sessione eliminata") }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(message = "Errore eliminazione: ${e.message}") }
+            }
+        }
     }
 
     /** Elimina un punto di rilevamento */
@@ -217,6 +290,11 @@ class HeatmapViewModel @Inject constructor(
         _uiState.update { it.copy(session = updated) }
         refreshAvailableBssids()
         interpolate()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "heatmap_sessions"
+        private const val PREFS_KEY = "sessions_json"
     }
 
     override fun onCleared() {

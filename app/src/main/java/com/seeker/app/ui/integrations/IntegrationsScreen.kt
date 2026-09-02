@@ -268,32 +268,112 @@ fun IntegrationsScreen(
                         singleLine = true,
                         placeholder = { Text("https://192.168.1.1") }
                     )
+
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = uiState.omadaUsername,
-                        onValueChange = { viewModel.setOmadaUsername(it) },
-                        label = { Text("Username") },
+
+                    // ── Auth Mode Toggle ──
+                    Text("Metodo di autenticazione",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    var showOmadaPass by remember { mutableStateOf(false) }
-                    OutlinedTextField(
-                        value = uiState.omadaPassword,
-                        onValueChange = { viewModel.setOmadaPassword(it) },
-                        label = { Text("Password") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        visualTransformation = if (showOmadaPass) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(onClick = { showOmadaPass = !showOmadaPass }) {
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = uiState.omadaAuthMode == "classic",
+                            onClick = { viewModel.setOmadaAuthMode("classic") },
+                            label = { Text("Login classico") },
+                            leadingIcon = {
                                 Icon(
-                                    if (showOmadaPass) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (showOmadaPass) "Nascondi" else "Mostra"
+                                    Icons.Default.Person,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
                                 )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = uiState.omadaAuthMode == "openapi",
+                            onClick = { viewModel.setOmadaAuthMode("openapi") },
+                            label = { Text("Open API (OAuth2)") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.VpnKey,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    if (uiState.omadaAuthMode == "classic") {
+                        // ── Credenziali classiche ──
+                        OutlinedTextField(
+                            value = uiState.omadaUsername,
+                            onValueChange = { viewModel.setOmadaUsername(it) },
+                            label = { Text("Username") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        var showOmadaPass by remember { mutableStateOf(false) }
+                        OutlinedTextField(
+                            value = uiState.omadaPassword,
+                            onValueChange = { viewModel.setOmadaPassword(it) },
+                            label = { Text("Password") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            visualTransformation = if (showOmadaPass) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { showOmadaPass = !showOmadaPass }) {
+                                    Icon(
+                                        if (showOmadaPass) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = if (showOmadaPass) "Nascondi" else "Mostra"
+                                    )
+                                }
                             }
-                        }
-                    )
+                        )
+                    } else {
+                        // ── Credenziali Open API (OAuth2) ──
+                        Text("Crea un'applicazione Open API dal controller Omada:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Impostazioni → Open API → Crea Applicazione",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(8.dp))
+                        var showOmadaSecret by remember { mutableStateOf(false) }
+                        OutlinedTextField(
+                            value = uiState.omadaAppId,
+                            onValueChange = { viewModel.setOmadaAppId(it) },
+                            label = { Text("App ID") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("app-xxxxxxxx") }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = uiState.omadaAppSecret,
+                            onValueChange = { viewModel.setOmadaAppSecret(it) },
+                            label = { Text("App Secret") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            visualTransformation = if (showOmadaSecret) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { showOmadaSecret = !showOmadaSecret }) {
+                                    Icon(
+                                        if (showOmadaSecret) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = if (showOmadaSecret) "Nascondi" else "Mostra"
+                                    )
+                                }
+                            }
+                        )
+                    }
+
                     Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),

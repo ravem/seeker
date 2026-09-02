@@ -117,13 +117,15 @@ fun AppNavigation() {
         ) {
             composable(route = Tab.CurrentConnection.route) {
                 CurrentConnectionScreen(
-                    onSettings = { navController.navigate("settings") }
+                    onSettings = { navController.navigate("settings") },
+                    onCellScanner = { navController.navigate("cell_scanner") }
                 )
             }
             composable(route = Tab.WifiScanner.route) {
                 WifiScannerScreen(
                     onSettings = { navController.navigate("settings") },
-                    onHeatmap = { navController.navigate("heatmap") }
+                    onHeatmap = { navController.navigate("heatmap") },
+                    onChannels = { navController.navigate("channel_analyzer") }
                 )
             }
             composable(route = Tab.LanDiscovery.route) {
@@ -154,6 +156,16 @@ fun AppNavigation() {
             }
             composable(route = "heatmap") {
                 HeatmapScreen(
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(route = "cell_scanner") {
+                com.seeker.app.ui.cellscanner.CellScannerScreen(
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable(route = "channel_analyzer") {
+                com.seeker.app.ui.channelanalyzer.ChannelAnalyzerScreen(
                     onBack = { navController.popBackStack() }
                 )
             }

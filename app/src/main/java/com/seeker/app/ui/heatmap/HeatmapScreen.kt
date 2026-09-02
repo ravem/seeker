@@ -38,6 +38,40 @@ fun HeatmapScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     var showHelp by remember { mutableStateOf(false) }
+    var showSaveDialog by remember { mutableStateOf(false) }
+    var saveDialogName by remember { mutableStateOf(uiState.session.name) }
+
+    // Dialog salvataggio con nome personalizzato
+    if (showSaveDialog) {
+        AlertDialog(
+            onDismissRequest = { showSaveDialog = false },
+            title = { Text("Salva sessione") },
+            text = {
+                OutlinedTextField(
+                    value = saveDialogName,
+                    onValueChange = { saveDialogName = it },
+                    label = { Text("Nome sessione") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (saveDialogName.isNotBlank()) {
+                        viewModel.renameAndSave(saveDialogName)
+                        showSaveDialog = false
+                    }
+                }) {
+                    Text("Salva")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSaveDialog = false }) {
+                    Text("Annulla")
+                }
+            }
+        )
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -146,7 +180,10 @@ fun HeatmapScreen(
                     Text("Annulla ultimo punto")
                 }
                 Button(
-                    onClick = { viewModel.saveSession() },
+                    onClick = {
+                        saveDialogName = uiState.session.name
+                        showSaveDialog = true
+                    },
                     enabled = uiState.session.scanPoints.size >= 2,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -165,7 +202,77 @@ fun HeatmapScreen(
                 )
             }
 
+            // Sessioni salvate
+            if (uiState.savedSessions.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(12.dp))
+                Text("Sessioni salvate", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                uiState.savedSessions.forEach { saved ->
+                    SavedSessionItem(
+                        session = saved,
+                        onLoad = { viewModel.loadSession(saved) },
+                        onDelete = { viewModel.deleteSavedSession(saved.id) }
+                    )
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun SavedSessionItem(
+    session: com.seeker.app.core.model.HeatmapSession,
+    onLoad: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Elimina sessione") },
+            text = { Text("Eliminare \"${session.name}\"?") },
+            confirmButton = {
+                TextButton(onClick = { onDelete(); showDeleteConfirm = false }) {
+                    Text("Elimina", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("Annulla")
+                }
+            }
+        )
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        onClick = onLoad
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Map, contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(session.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(
+                    "${session.scanPoints.size} punti • ${session.gridWidth}×${session.gridHeight}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = { showDeleteConfirm = true }) {
+                Icon(Icons.Default.Delete, contentDescription = "Elimina",
+                    tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }

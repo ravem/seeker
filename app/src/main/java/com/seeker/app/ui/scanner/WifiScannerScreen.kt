@@ -63,6 +63,7 @@ import com.seeker.app.ui.theme.SignalColors
 fun WifiScannerScreen(
     onSettings: () -> Unit = {},
     onHeatmap: () -> Unit = {},
+    onChannels: () -> Unit = {},
     viewModel: WifiScannerViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -79,6 +80,9 @@ fun WifiScannerScreen(
                 }
                 IconButton(onClick = onHeatmap) {
                     Icon(Icons.Default.SignalCellularAlt, contentDescription = "Heatmap")
+                }
+                IconButton(onClick = onChannels) {
+                    Icon(Icons.Default.NetworkCheck, contentDescription = "Canali")
                 }
                 IconButton(onClick = onSettings) {
                     Icon(Icons.Default.Settings, contentDescription = "Impostazioni")

@@ -98,7 +98,7 @@ class CurrentConnectionViewModel @Inject constructor(
                     it.copy(
                         connectedNetwork = updatedNetwork,
                         isLoading = false,
-                        errorMessage = if (updatedNetwork == null) "Non connesso a nessuna rete" else null,
+                        errorMessage = if (updatedNetwork == null) "Non sei connesso a nessuna rete WiFi" else null,
                         mobileNetworks = mobile,
                         signalHistory = history
                     )

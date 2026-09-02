@@ -123,6 +123,9 @@ class ControllerDashboardViewModel @Inject constructor(
         val omadaUrl = securePreferences.omadaUrl.first()
         val omadaUsername = securePreferences.omadaUsername.first()
         val omadaPassword = securePreferences.omadaPassword.first()
+        val omadaAuthMode = securePreferences.omadaAuthMode.first()
+        val omadaAppId = securePreferences.omadaAppId.first()
+        val omadaAppSecret = securePreferences.omadaAppSecret.first()
 
         val allDevices = mutableListOf<ControllerDevice>()
         val statuses = mutableListOf<ControllerStatus>()
@@ -149,7 +152,7 @@ class ControllerDashboardViewModel @Inject constructor(
 
         // Omada
         if (omadaUrl.isNotBlank()) {
-            val (devices, status) = fetchOmadaDevices(omadaUrl, omadaUsername, omadaPassword)
+            val (devices, status) = fetchOmadaDevices(omadaUrl, omadaUsername, omadaPassword, omadaAuthMode, omadaAppId, omadaAppSecret)
             allDevices.addAll(devices)
             statuses.add(status)
         } else {
@@ -323,13 +326,24 @@ class ControllerDashboardViewModel @Inject constructor(
     private suspend fun fetchOmadaDevices(
         url: String,
         username: String,
-        password: String
+        password: String,
+        authMode: String = "classic",
+        appId: String = "",
+        appSecret: String = ""
     ): Pair<List<ControllerDevice>, ControllerStatus> {
         // Riutilizza client/repository se le credenziali non sono cambiate
-        val creds = Triple(url, username, password)
+        val creds = if (authMode == "openapi") {
+            "openapi:$appId:$appSecret"
+        } else {
+            "classic:$username:$password"
+        }
         if (cachedOmadaCreds != creds) {
             cachedOmadaCreds = creds
-            val client = OmadaApiClient(url, username, password)
+            val client = if (authMode == "openapi") {
+                OmadaApiClient(url, authMode = "openapi", appId = appId, appSecret = appSecret)
+            } else {
+                OmadaApiClient(url, username, password)
+            }
             cachedOmadaClient = client
             cachedOmadaRepo = OmadaRepository(client)
         }
@@ -366,7 +380,7 @@ class ControllerDashboardViewModel @Inject constructor(
     private var cachedUnifiCreds: Triple<String, String, String>? = null
     private var cachedOmadaClient: OmadaApiClient? = null
     private var cachedOmadaRepo: OmadaRepository? = null
-    private var cachedOmadaCreds: Triple<String, String, String>? = null
+    private var cachedOmadaCreds: String? = null  // "classic:user:pass" o "openapi:appId:appSecret"
 
     // ── Selezione organizzazione ──
 
@@ -542,11 +556,18 @@ class ControllerDashboardViewModel @Inject constructor(
         ipAddress: String?
     ): Triple<List<String>, List<DeviceClient>, String?> {
         val url = securePreferences.omadaUrl.first()
-        val username = securePreferences.omadaUsername.first()
-        val password = securePreferences.omadaPassword.first()
+        val authMode = securePreferences.omadaAuthMode.first()
         if (url.isBlank()) return Triple(emptyList(), emptyList(), null)
 
-        val client = com.seeker.app.data.omada.OmadaApiClient(url, username, password)
+        val client = if (authMode == "openapi") {
+            val appId = securePreferences.omadaAppId.first()
+            val appSecret = securePreferences.omadaAppSecret.first()
+            com.seeker.app.data.omada.OmadaApiClient(url, authMode = "openapi", appId = appId, appSecret = appSecret)
+        } else {
+            val username = securePreferences.omadaUsername.first()
+            val password = securePreferences.omadaPassword.first()
+            com.seeker.app.data.omada.OmadaApiClient(url, username, password)
+        }
         val repo = com.seeker.app.data.omada.OmadaRepository(client)
         val deviceClients = mutableListOf<DeviceClient>()
 
