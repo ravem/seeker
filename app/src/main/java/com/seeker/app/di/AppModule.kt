@@ -2,6 +2,7 @@ package com.seeker.app.di
 
 import android.content.Context
 import com.seeker.app.core.permissions.PermissionManager
+import com.seeker.app.core.util.ApNameResolver
 import com.seeker.app.core.util.LatencyMonitor
 import com.seeker.app.core.util.OuiDatabase
 import com.seeker.app.core.util.SpeedTest
@@ -42,4 +43,11 @@ object AppModule {
     @Provides
     @Singleton
     fun provideSpeedTest(): SpeedTest = SpeedTest()
+
+    @Provides
+    @Singleton
+    fun provideApNameResolver(
+        securePreferences: com.seeker.app.data.settings.SecurePreferences,
+        hostnameResolver: com.seeker.app.data.network.HostnameResolver
+    ): ApNameResolver = ApNameResolver(securePreferences, hostnameResolver)
 }

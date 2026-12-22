@@ -24,6 +24,7 @@ import com.seeker.app.core.model.ControllerDevice
 import com.seeker.app.core.model.ControllerDeviceStatus
 import com.seeker.app.core.model.ControllerSource
 import com.seeker.app.core.model.ControllerStatus
+import com.seeker.app.ui.components.EmptyState as SharedEmptyState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -473,7 +474,11 @@ private fun ControllerDeviceCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        )
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -541,13 +546,11 @@ private fun EmptyState(
     Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (!hasAnyConfigured) {
-                Text("📡", style = MaterialTheme.typography.displayMedium)
-                Spacer(Modifier.height(8.dp))
-                Text("Nessun controller configurato", style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(4.dp))
-                Text("Apri le Impostazioni e configura Meraki, UniFi o Omada",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SharedEmptyState(
+                    icon = Icons.Default.Api,
+                    title = "Nessun controller configurato",
+                    subtitle = "Apri le Impostazioni e configura Meraki, UniFi o Omada"
+                )
             } else {
                 statuses.filter { it.isConfigured }.forEach { status ->
                     Spacer(Modifier.height(8.dp))

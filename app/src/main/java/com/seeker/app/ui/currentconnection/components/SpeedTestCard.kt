@@ -3,17 +3,21 @@ package com.seeker.app.ui.currentconnection.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.seeker.app.core.util.SpeedTestResult
+import com.seeker.app.ui.components.CardHeader
+import com.seeker.app.ui.components.WifiCard
 
 @Composable
 fun SpeedTestCard(
@@ -24,110 +28,89 @@ fun SpeedTestCard(
     onRunTest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            // Intestazione
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        Icons.Default.Speed,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "Speed Test",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
+    WifiCard(modifier = modifier.fillMaxWidth()) {
+        CardHeader(
+            icon = Icons.Default.Speed,
+            title = "Speed Test",
+            trailing = {
                 TextButton(onClick = onToggle) {
                     Text(if (!showSpeedTest) "Mostra" else "Nascondi")
                 }
             }
+        )
 
-            AnimatedVisibility(visible = showSpeedTest, enter = fadeIn(), exit = fadeOut()) {
-                Column {
-                    Spacer(Modifier.height(8.dp))
-                    HorizontalDivider()
-                    Spacer(Modifier.height(12.dp))
-
-                    if (isTesting) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                CircularProgressIndicator(modifier = Modifier.size(32.dp))
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    "Test in corso…",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    } else if (result != null && result.error == null) {
-                        // Risultati
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            SpeedMetric(
-                                label = "Download",
-                                value = result.downloadMbps?.let { formatSpeed(it) } ?: "--",
-                                unit = "Mbps"
-                            )
-                            SpeedMetric(
-                                label = "Upload",
-                                value = result.uploadMbps?.let { formatSpeed(it) } ?: "--",
-                                unit = "Mbps"
-                            )
-                            SpeedMetric(
-                                label = "Latenza",
-                                value = result.latencyMs?.let { "${it}ms" } ?: "--",
-                                unit = ""
+        AnimatedVisibility(visible = showSpeedTest, enter = fadeIn(), exit = fadeOut()) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                if (isTesting) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "Test in corso…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "Server: ${result.server}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                } else if (result != null && result.error == null) {
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SpeedMetric(
+                            label = "Download",
+                            value = result.downloadMbps?.let { formatSpeed(it) } ?: "--",
+                            unit = "Mbps",
+                            modifier = Modifier.weight(1f)
                         )
-                    } else if (result?.error != null) {
-                        Text(
-                            "⚠ ${result.error}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
+                        SpeedMetric(
+                            label = "Upload",
+                            value = result.uploadMbps?.let { formatSpeed(it) } ?: "--",
+                            unit = "Mbps",
+                            modifier = Modifier.weight(1f)
+                        )
+                        SpeedMetric(
+                            label = "Latenza",
+                            value = result.latencyMs?.let { "$it" } ?: "--",
+                            unit = "ms",
+                            modifier = Modifier.weight(1f)
                         )
                     }
 
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = onRunTest,
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !isTesting
-                    ) {
-                        if (isTesting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        } else {
-                            Text("Avvia Speed Test")
-                        }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Server: ${result.server}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else if (result?.error != null) {
+                    Text(
+                        result.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = onRunTest,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = MaterialTheme.shapes.large,
+                    enabled = !isTesting
+                ) {
+                    if (isTesting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Text("Avvia Speed Test")
                     }
                 }
             }
@@ -143,23 +126,24 @@ private fun SpeedMetric(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.padding(4.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f))
+            .padding(vertical = 12.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.primary
         )
-        if (unit.isNotBlank()) {
-            Text(
-                text = unit,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = unit,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(4.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,

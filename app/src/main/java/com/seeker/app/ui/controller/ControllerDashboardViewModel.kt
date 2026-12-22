@@ -196,7 +196,7 @@ class ControllerDashboardViewModel @Inject constructor(
             ControllerDeviceStatus.PENDING to 4,
             ControllerDeviceStatus.ONLINE to 5
         )
-        return devices.sortedBy { priority[it.status] ?: 99 }
+        return devices.sortedWith(compareBy({ priority[it.status] ?: 99 }, { it.name.lowercase() }))
     }
 
     // ── Meraki ──

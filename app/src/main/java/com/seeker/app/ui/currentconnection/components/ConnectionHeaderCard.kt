@@ -1,12 +1,17 @@
 package com.seeker.app.ui.currentconnection.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SettingsEthernet
 import androidx.compose.material.icons.filled.Wifi
@@ -17,17 +22,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.seeker.app.core.model.ConnectedNetwork
-import com.seeker.app.core.model.TransportType
-import com.seeker.app.ui.components.CardHeader
+import com.seeker.app.ui.components.StatusPill
 import com.seeker.app.ui.components.WifiCard
+import com.seeker.app.ui.theme.SignalColors
 
 /**
- * Header card per la connessione attuale.
- * Mostra SSID, BSSID e stato connessione.
+ * Card principale della rete connessa: hero con SSID, stato e dettagli chiave.
  */
 @Composable
 fun ConnectionHeaderCard(
@@ -36,77 +43,143 @@ fun ConnectionHeaderCard(
 ) {
     WifiCard(modifier = modifier.fillMaxWidth()) {
         if (network != null) {
-            val icon = if (network.isWifi) Icons.Default.Wifi else Icons.Default.SettingsEthernet
-            val title = network.displayName
+            val isWifi = network.isWifi
+            val icon = if (isWifi) Icons.Default.Wifi else Icons.Default.SettingsEthernet
+            val accent = MaterialTheme.colorScheme.primary
+            val title = network.displayName.ifBlank { "Rete connessa" }
 
-            CardHeader(
-                icon = icon,
-                title = title,
-                iconTint = MaterialTheme.colorScheme.primary
-            )
+            // Hero con gradiente tenue
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                accent.copy(alpha = 0.20f),
+                                accent.copy(alpha = 0.02f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+                    .padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(SignalColors.excellent)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isWifi) "Connesso via Wi-Fi" else "Connesso via Ethernet",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    StatusPill(
+                        label = if (isWifi) "Wi-Fi" else "ETH",
+                        color = accent
+                    )
+                }
+            }
 
+            // Dettagli
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                if (network.isWifi) {
-                    // BSSID
+                if (isWifi) {
+                    if (!network.apName.isNullOrBlank()) {
+                        DetailRow(label = "Access Point", value = network.apName, highlight = true)
+                    }
                     DetailRow(label = "BSSID", value = network.bssid.ifBlank { "N/D" })
-
-                    // Vendor AP
-                    if (network.apVendor != null) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        DetailRow(label = "Produttore", value = network.apVendor)
+                    network.apVendor?.let { vendor ->
+                        DetailRow(label = "Produttore", value = vendor)
                     }
 
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
 
-                    // Banda e Ampiezza canale
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "Banda",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.width(80.dp)
+                            modifier = Modifier.width(96.dp)
                         )
                         BandChip(band = network.band)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        ChannelWidthChip(channelWidthMhz = network.channelWidthMhz)
+                        if (network.channelWidthMhz > 0) {
+                            Spacer(Modifier.width(6.dp))
+                            ChannelWidthChip(channelWidthMhz = network.channelWidthMhz)
+                        }
                     }
 
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(Modifier.height(2.dp))
                     DetailRow(label = "Standard", value = network.wifiStandard?.displayName ?: "N/D")
 
                     if (network.txLinkSpeedMbps != null || network.rxLinkSpeedMbps != null) {
-                        Spacer(modifier = Modifier.height(2.dp))
                         DetailRow(
-                            label = "TX/RX",
+                            label = "TX / RX",
                             value = "${network.txLinkSpeedMbps ?: "?"} / ${network.rxLinkSpeedMbps ?: "?"} Mbps"
                         )
                     }
                 } else {
-                    // Ethernet: mostra tipo connessione e interfaccia
                     DetailRow(label = "Tipo", value = "Ethernet (USB-C)")
-                    if (network.interfaceName != null) {
-                        DetailRow(label = "Interfaccia", value = network.interfaceName)
-                    }
+                    network.interfaceName?.let { DetailRow(label = "Interfaccia", value = it) }
                 }
             }
         } else {
-            // Stato non connesso
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    imageVector = Icons.Default.WifiOff,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.WifiOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = "Non connesso a una rete Wi-Fi",
                     style = MaterialTheme.typography.bodyLarge,
@@ -127,20 +200,7 @@ private fun BandChip(
         com.seeker.app.core.model.WifiBand.GHZ_5 -> com.seeker.app.ui.theme.BandColors.ghz5
         com.seeker.app.core.model.WifiBand.GHZ_6 -> com.seeker.app.ui.theme.BandColors.ghz6
     }
-
-    androidx.compose.material3.Surface(
-        modifier = modifier,
-        shape = com.seeker.app.ui.theme.ChipShape,
-        color = color.copy(alpha = 0.15f)
-    ) {
-        Text(
-            text = band.label,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = color
-        )
-    }
+    StatusPill(label = band.label, color = color, modifier = modifier)
 }
 
 @Composable
@@ -149,33 +209,21 @@ private fun ChannelWidthChip(
     modifier: Modifier = Modifier
 ) {
     val (label, color) = when (channelWidthMhz) {
-        20 -> "Ch 20 MHz" to androidx.compose.ui.graphics.Color(0xFF90A4AE)
-        40 -> "Ch 40 MHz" to androidx.compose.ui.graphics.Color(0xFF80CBC4)
-        80 -> "Ch 80 MHz" to androidx.compose.ui.graphics.Color(0xFF81D4FA)
-        160 -> "Ch 160 MHz" to androidx.compose.ui.graphics.Color(0xFFCE93D8)
-        320 -> "Ch 320 MHz" to androidx.compose.ui.graphics.Color(0xFFEF9A9A)
-        else -> "Ch ${channelWidthMhz} MHz" to androidx.compose.ui.graphics.Color(0xFFBDBDBD)
+        20 -> "20 MHz" to Color(0xFF90A4AE)
+        40 -> "40 MHz" to Color(0xFF80CBC4)
+        80 -> "80 MHz" to Color(0xFF81D4FA)
+        160 -> "160 MHz" to Color(0xFFCE93D8)
+        320 -> "320 MHz" to Color(0xFFEF9A9A)
+        else -> "${channelWidthMhz} MHz" to Color(0xFFBDBDBD)
     }
-
-    androidx.compose.material3.Surface(
-        modifier = modifier,
-        shape = com.seeker.app.ui.theme.ChipShape,
-        color = color.copy(alpha = 0.15f)
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = color
-        )
-    }
+    StatusPill(label = label, color = color, modifier = modifier)
 }
 
 @Composable
 private fun DetailRow(
     label: String,
-    value: String
+    value: String,
+    highlight: Boolean = false
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -185,13 +233,13 @@ private fun DetailRow(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(80.dp)
+            modifier = Modifier.width(96.dp)
         )
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (highlight) FontWeight.Bold else FontWeight.Medium,
+            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

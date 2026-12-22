@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,20 +40,20 @@ fun LatencyCard(
             title = "Latenza"
         )
 
-        Column(modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             if (gatewayMs != null) {
                 LatencyRow(
                     label = "Gateway",
                     value = gatewayMs,
-                    icon = "🏠"
+                    icon = Icons.Default.Home
                 )
             }
             if (internetMs != null) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
                 LatencyRow(
                     label = "Internet (1.1.1.1)",
                     value = internetMs,
-                    icon = "🌐"
+                    icon = Icons.Default.Public
                 )
             }
         }
@@ -63,14 +64,19 @@ fun LatencyCard(
 private fun LatencyRow(
     label: String,
     value: Long,
-    icon: String
+    icon: androidx.compose.ui.graphics.vector.ImageVector
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = icon, style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.width(8.dp))
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(10.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,

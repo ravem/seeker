@@ -125,7 +125,11 @@ data class MerakiClient(
     val ssid: String? = null,
     val band: String? = null,       // "2.4", "5", "6"
     val rssi: Int? = null,
-    val snr: Int? = null
+    val snr: Int? = null,
+    val recentDeviceSerial: String? = null,  // Serial dell'AP/switch a cui è connesso
+    val recentDeviceName: String? = null,     // Nome del dispositivo a cui è connesso
+    val recentDeviceMac: String? = null,      // MAC del dispositivo a cui è connesso
+    val status: String? = null               // "Online", "Offline"
 )
 
 /**
@@ -273,7 +277,15 @@ class MerakiApiClient(
      * Restituisce i client connessi a un AP (ultimi 5 minuti).
      */
     suspend fun getDeviceClients(serial: String): MerakiResult<List<MerakiClient>> {
-        return get("/devices/$serial/clients?perPage=50")
+        return get("/devices/$serial/clients?perPage=50&timespan=300")
+    }
+
+    /**
+     * GET /devices/{serial}/clients?timespan=N
+     * Restituisce i client con timespan personalizzato per verifica rapida.
+     */
+    suspend fun getDeviceClientsRecent(serial: String, timespan: Int = 30): MerakiResult<List<MerakiClient>> {
+        return get("/devices/$serial/clients?perPage=50&status=Online&timespan=$timespan")
     }
 
     /**
@@ -281,7 +293,7 @@ class MerakiApiClient(
      * Restituisce tutti i client connessi alla rete (ultimi 5 minuti).
      */
     suspend fun getNetworkClients(networkId: String): MerakiResult<List<MerakiClient>> {
-        return get("/networks/$networkId/clients?perPage=100")
+        return get("/networks/$networkId/clients?perPage=500&timespan=300")
     }
 
     // ──────────────────────────────────────────────
@@ -340,10 +352,12 @@ class MerakiApiClient(
                 return MerakiResult.Error("Risposta vuota dal server")
             }
 
-            // Debug: stampa il primo dispositivo per vedere la struttura JSON
-            if (path.contains("/devices") && bodyString.length > 100) {
-                val sample = bodyString.substring(0, minOf(bodyString.length, 800))
-                android.util.Log.d("SeekerMeraki", "Risposta devices (truncata): $sample")
+            // Debug: stampa risposte per diagnostica
+            if (bodyString.length > 50 && bodyString.length < 2000) {
+                android.util.Log.d("SeekerMeraki", "Risposta $path: $bodyString")
+            } else if (bodyString.length >= 2000) {
+                val sample = bodyString.substring(0, 800)
+                android.util.Log.d("SeekerMeraki", "Risposta $path (truncata): $sample")
             }
 
             val parsed = json.decodeFromString<T>(bodyString)

@@ -29,6 +29,9 @@ class PermissionManager @Inject constructor(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 perms.add(Manifest.permission.POST_NOTIFICATIONS)
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                perms.add(Manifest.permission.NEARBY_WIFI_DEVICES)
+            }
             return perms
         }
 

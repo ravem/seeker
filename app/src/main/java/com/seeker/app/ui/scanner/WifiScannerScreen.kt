@@ -27,8 +27,9 @@ import androidx.compose.material.icons.filled.SettingsEthernet
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiTethering
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -52,6 +53,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.seeker.app.core.model.AccessPoint
 import com.seeker.app.core.model.AccessPointGroup
 import com.seeker.app.core.model.SecurityProtocol
+import com.seeker.app.ui.components.EmptyState
+import com.seeker.app.ui.components.StatusPill
 import com.seeker.app.ui.components.WifiCard
 import com.seeker.app.ui.theme.BandColors
 import com.seeker.app.ui.theme.CardShape
@@ -96,7 +99,7 @@ fun WifiScannerScreen(
 
         // Barra di stato
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilterChip(
@@ -148,14 +151,12 @@ fun WifiScannerScreen(
 
         // Lista degli Access Point
         if (uiState.groups.isEmpty() && !uiState.isScanning) {
-            Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("📡", style = MaterialTheme.typography.displayMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Nessuna rete trovata", style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            EmptyState(
+                icon = Icons.Default.WifiTethering,
+                title = "Nessuna rete trovata",
+                subtitle = "Avvia la scansione per cercare le reti Wi-Fi nelle vicinanze",
+                modifier = Modifier.fillMaxSize()
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -191,53 +192,59 @@ private fun AccessPointGroupCard(
     onApClick: (AccessPoint) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    ElevatedCard(
-        modifier = modifier.fillMaxWidth(),
-        shape = CardShape,
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    WifiCard(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(14.dp)) {
             // Header del gruppo
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.WifiTethering, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .background(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            RoundedCornerShape(10.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.WifiTethering,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = group.ssid,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val subtitle = buildString {
+                        append("${group.accessPoints.size} AP")
+                        if (group.bandCount > 1) append(" · ${group.bandCount} bande")
+                    }
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    text = group.ssid,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
-                // Livello segnale migliore
-                val bestColor = signalColorForLevel(group.bestSignal)
-                Text(
-                    text = "${group.bestSignal} dBm",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = bestColor
+                StatusPill(
+                    label = "${group.bestSignal} dBm",
+                    color = signalColorForLevel(group.bestSignal)
                 )
             }
 
-            if (group.bandCount > 1) {
-                Text(
-                    text = "${group.accessPoints.size} AP · ${group.bandCount} bande",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 28.dp, top = 2.dp)
-                )
-            }
-
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
 
             // Lista degli AP in questo gruppo
             group.accessPoints.forEach { ap ->
                 AccessPointItem(ap = ap, onClick = { onApClick(ap) })
                 if (ap != group.accessPoints.last()) {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(6.dp))
                 }
             }
         }
@@ -256,8 +263,10 @@ private fun AccessPointItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 8.dp)
-            .clickable(onClick = onClick),
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Indicatore segnale (semplificato)

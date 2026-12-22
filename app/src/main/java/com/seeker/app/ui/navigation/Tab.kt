@@ -17,13 +17,13 @@ enum class Tab(
     val description: String
 ) {
     CurrentConnection(
-        label = "Rete Attuale",
+        label = "Rete",
         icon = Icons.Default.SignalWifiStatusbar4Bar,
         route = "current_connection",
         description = "Stato della rete Wi-Fi connessa"
     ),
     WifiScanner(
-        label = "Scanner Wi-Fi",
+        label = "Scanner",
         icon = Icons.Default.WifiTethering,
         route = "wifi_scanner",
         description = "Scansione degli Access Point nelle vicinanze"

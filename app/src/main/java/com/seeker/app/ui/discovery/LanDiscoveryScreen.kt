@@ -45,9 +45,17 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.Router
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.SettingsEthernet
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.seeker.app.core.model.LanDevice
 import com.seeker.app.ui.components.DetailRow
+import com.seeker.app.ui.components.EmptyState
 import com.seeker.app.ui.theme.ChipShape
 import com.seeker.app.ui.theme.SignalColors
 
@@ -99,11 +107,20 @@ fun LanDiscoveryScreen(
         // Rete corrente (Wi-Fi o Ethernet)
         uiState.currentNetwork?.let { net ->
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val icon = if (net.isWifi) "📶" else "🔌"
-                Text("$icon  ", style = MaterialTheme.typography.labelSmall)
+                Icon(
+                    imageVector = if (net.isWifi) Icons.Default.Wifi else Icons.Default.SettingsEthernet,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(15.dp)
+                )
+                Spacer(Modifier.width(6.dp))
                 Text(net.displayName, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
                 if (net.isWifi) {
@@ -113,7 +130,7 @@ fun LanDiscoveryScreen(
                         com.seeker.app.core.model.WifiBand.GHZ_5 -> com.seeker.app.ui.theme.BandColors.ghz5
                         com.seeker.app.core.model.WifiBand.GHZ_6 -> com.seeker.app.ui.theme.BandColors.ghz6
                     }
-                    Text("(${net.band.label})", style = MaterialTheme.typography.labelSmall, color = bandColor)
+                    Text(net.band.label, style = MaterialTheme.typography.labelSmall, color = bandColor)
                 }
             }
         }
@@ -165,18 +182,16 @@ fun LanDiscoveryScreen(
         }
 
         if (uiState.devices.isEmpty() && !uiState.isScanning) {
-            Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("🔍", style = MaterialTheme.typography.displayMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Nessun dispositivo trovato", style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            EmptyState(
+                icon = Icons.Default.Devices,
+                title = "Nessun dispositivo trovato",
+                subtitle = "Avvia la scansione per cercare i dispositivi sulla rete locale",
+                modifier = Modifier.fillMaxSize()
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
                 items(uiState.devices, key = { it.ipAddress }) { device ->
@@ -212,45 +227,71 @@ private fun DeviceCompactRow(
     val isGateway = gatewayIp != null && device.ipAddress == gatewayIp
     val isAp = isApVendor(device.vendor)
 
-    Column(
+    val avatarColor = when {
+        isGateway -> MaterialTheme.colorScheme.primary
+        isAp -> SignalColors.fair
+        else -> MaterialTheme.colorScheme.secondary
+    }
+    Row(
         modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onClick)
-            .padding(vertical = 6.dp, horizontal = 4.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        // Riga 1: nome hostname o IP + tags
-        Row(
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(avatarColor.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = device.displayName,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
+            Icon(
+                imageVector = if (isGateway || isAp) Icons.Default.Router else Icons.Default.Devices,
+                contentDescription = null,
+                tint = avatarColor,
+                modifier = Modifier.size(20.dp)
             )
-            if (isGateway) {
-                Spacer(Modifier.width(4.dp))
-                TagChip("GW")
-            } else if (isAp) {
-                Spacer(Modifier.width(4.dp))
-                TagChip("AP")
-            }
         }
 
-        // Riga 2: MAC + vendor (se disponibili)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (macDisplay != null) {
-                Text(macDisplay, style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            // Riga 1: nome hostname o IP + tags
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = device.displayName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (isGateway) {
+                    Spacer(Modifier.width(6.dp))
+                    TagChip("GW")
+                } else if (isAp) {
+                    Spacer(Modifier.width(6.dp))
+                    TagChip("AP")
+                }
             }
-            if (device.vendor != null && !isGateway) {
-                if (macDisplay != null) Spacer(Modifier.width(8.dp))
-                Text(device.vendor, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+            // Riga 2: MAC + vendor (se disponibili)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (macDisplay != null) {
+                    Text(macDisplay, style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (device.vendor != null && !isGateway) {
+                    if (macDisplay != null) Spacer(Modifier.width(8.dp))
+                    Text(device.vendor, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false))
+                }
             }
         }
     }

@@ -32,7 +32,7 @@ fun MobileNetworkCard(
     WifiCard(modifier = modifier.fillMaxWidth()) {
         CardHeader(icon = Icons.Default.SignalCellularAlt, title = "Rete Mobile")
 
-        Column(modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 14.dp)) {
             if (sim1 != null) {
                 SimInfo(sim = sim1, label = if (sim2 != null) "SIM1" else null)
             }
@@ -95,8 +95,9 @@ private fun SimInfo(sim: MobileNetworkInfo, label: String?) {
         MobileDetailDivider()
     }
 
-    // Cella
-    MobileDetailRow("Cella", sim.cellId ?: "N/D")
+    // Cella (mostrata solo se contiene dati utili)
+    val cellLabel = sim.cellId?.takeIf { it.any(Char::isDigit) && !it.contains("?") } ?: "N/D"
+    MobileDetailRow("Cella", cellLabel)
 
     // ICCID / Card ID (sempre visibili)
     if (sim.iccid != null) {
@@ -127,7 +128,7 @@ private fun SignalBars(dbm: Int, modifier: Modifier = Modifier) {
     }
 
     val activeColor = Color(0xFF4CAF50) // verde
-    val inactiveColor = Color(0xFFBDBDBD) // grigio chiaro
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
 
     Canvas(modifier = modifier.width(36.dp)) {
         val barWidth = size.width / 5f

@@ -17,8 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SignalCellularAlt
+import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +48,9 @@ import com.seeker.app.ui.currentconnection.components.LatencyCard
 import com.seeker.app.ui.currentconnection.components.MobileNetworkCard
 import com.seeker.app.ui.currentconnection.components.SignalGaugeCard
 import com.seeker.app.ui.currentconnection.components.SpeedTestCard
+import com.seeker.app.ui.components.CardHeader
+import com.seeker.app.ui.components.EmptyState
+import com.seeker.app.ui.components.WifiCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,8 +88,20 @@ fun CurrentConnectionScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (uiState.isLoading) {
-                Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                    Text("Rilevamento connessione…", style = MaterialTheme.typography.bodyLarge)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    CircularProgressIndicator(
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        "Rilevamento connessione…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             } else {
                 if (uiState.connectedNetwork != null) {
@@ -108,17 +126,13 @@ fun CurrentConnectionScreen(
                         }
                     }
                 } else if (!uiState.isLoading) {
-                    Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("⚡", style = MaterialTheme.typography.displayMedium)
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = uiState.errorMessage ?: "Non sei connesso a nessuna rete WiFi",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                        }
+                    WifiCard(modifier = Modifier.fillMaxWidth()) {
+                        EmptyState(
+                            icon = Icons.Default.WifiOff,
+                            title = "Nessuna rete Wi-Fi",
+                            subtitle = uiState.errorMessage ?: "Non sei connesso a nessuna rete Wi-Fi",
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
 
@@ -135,13 +149,10 @@ fun CurrentConnectionScreen(
                 MobileNetworkCard(mobileState = uiState.mobileNetworks)
 
                 // Pulsante Scanner Celle
-                Button(
+                FilledTonalButton(
                     onClick = onCellScanner,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = MaterialTheme.shapes.large
                 ) {
                     Icon(Icons.Default.SignalCellularAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -158,27 +169,19 @@ fun CurrentConnectionScreen(
 private fun WifiQrCodeCard(ssid: String) {
     val context = androidx.compose.ui.platform.LocalContext.current
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.QrCode, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Condividi WiFi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary)
-            }
-
-            Spacer(Modifier.height(12.dp))
+    WifiCard(modifier = Modifier.fillMaxWidth()) {
+        CardHeader(
+            icon = Icons.Default.QrCode,
+            title = "Condividi Wi-Fi"
+        )
+        Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
 
             Text("Rete: $ssid", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Spacer(Modifier.height(12.dp))
 
-            Button(
+            FilledTonalButton(
                 onClick = {
                     context.startActivity(
                         android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS).apply {
@@ -186,7 +189,8 @@ private fun WifiQrCodeCard(ssid: String) {
                         }
                     )
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().height(46.dp),
+                shape = MaterialTheme.shapes.large
             ) {
                 Icon(Icons.Default.QrCode, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))

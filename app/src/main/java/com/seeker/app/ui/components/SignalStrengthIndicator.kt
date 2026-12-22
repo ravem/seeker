@@ -71,6 +71,8 @@ fun SignalStrengthIndicator(
         label = "signalProgress"
     )
 
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f)
+
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -88,7 +90,7 @@ fun SignalStrengthIndicator(
                 val barY = size.height - barHeight
 
                 drawRoundRect(
-                    color = if (barActive) color else Color.Gray.copy(alpha = 0.3f),
+                    color = if (barActive) color else inactiveColor,
                     topLeft = Offset(startX + i * (barWidth + barGap), barY),
                     size = Size(barWidth, barHeight),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(2f)

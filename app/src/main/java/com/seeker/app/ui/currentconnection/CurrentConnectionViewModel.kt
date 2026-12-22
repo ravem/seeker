@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.seeker.app.core.model.ConnectedNetwork
 import com.seeker.app.core.model.MobileNetworksState
 import com.seeker.app.core.permissions.PermissionManager
+import com.seeker.app.core.util.ApNameResolver
 import com.seeker.app.core.util.ConnectionMonitor
 import com.seeker.app.core.util.LatencyMonitor
 import com.seeker.app.core.util.SpeedTest
@@ -45,12 +46,14 @@ class CurrentConnectionViewModel @Inject constructor(
     private val wifiRepository: WifiRepository,
     private val latencyMonitor: LatencyMonitor,
     private val speedTest: SpeedTest,
-    private val mobileNetworkMonitor: MobileNetworkMonitor
+    private val mobileNetworkMonitor: MobileNetworkMonitor,
+    private val apNameResolver: ApNameResolver
 ) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(CurrentConnectionUiState())
     val uiState: StateFlow<CurrentConnectionUiState> = _uiState.asStateFlow()
     private var pollJob: Job? = null
+    private var lastApResolveKey: String? = null
 
     init {
         startPolling()
@@ -88,7 +91,15 @@ class CurrentConnectionViewModel @Inject constructor(
                 val updatedNetwork = if (network != null) {
                     val gwLatency = latencyMonitor.ping(network.defaultGateway, 2000)
                     val inetLatency = latencyMonitor.ping("1.1.1.1", 3000)
-                    network.copy(latencyGatewayMs = gwLatency, latencyInternetMs = inetLatency)
+                    // Mantieni il nome AP già risolto per la stessa rete
+                    val cachedApName = _uiState.value.connectedNetwork
+                        ?.takeIf { it.bssid == network.bssid && it.ssid == network.ssid }
+                        ?.apName
+                    network.copy(
+                        latencyGatewayMs = gwLatency,
+                        latencyInternetMs = inetLatency,
+                        apName = cachedApName
+                    )
                 } else network
 
                 // Rete mobile
@@ -102,6 +113,30 @@ class CurrentConnectionViewModel @Inject constructor(
                         mobileNetworks = mobile,
                         signalHistory = history
                     )
+                }
+
+                // Risoluzione asincrona del nome Access Point (controller/reverse DNS)
+                if (updatedNetwork != null && updatedNetwork.isWifi && updatedNetwork.apName == null) {
+                    val key = "${updatedNetwork.bssid}|${updatedNetwork.ssid}|${updatedNetwork.defaultGateway}"
+                    if (key != lastApResolveKey) {
+                        lastApResolveKey = key
+                        viewModelScope.launch {
+                            val name = apNameResolver.resolve(
+                                bssid = updatedNetwork.bssid,
+                                ssid = updatedNetwork.ssid,
+                                gatewayIp = updatedNetwork.defaultGateway,
+                                clientIp = updatedNetwork.ipAddress
+                            )
+                            if (name != null) {
+                                _uiState.update { state ->
+                                    val current = state.connectedNetwork
+                                    if (current != null && current.bssid == updatedNetwork.bssid) {
+                                        state.copy(connectedNetwork = current.copy(apName = name))
+                                    } else state
+                                }
+                            }
+                        }
+                    }
                 }
                 delay(POLL_MS)
             }

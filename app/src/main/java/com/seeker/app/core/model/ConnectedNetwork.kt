@@ -29,6 +29,7 @@ data class ConnectedNetwork(
     val latencyGatewayMs: Long? = null,  // Latenza verso il gateway (ms)
     val latencyInternetMs: Long? = null,  // Latenza verso 1.1.1.1 (ms)
     val apVendor: String? = null,          // Produttore AP (da OUI BSSID)
+    val apName: String? = null,             // Nome host AP (da controller o reverse DNS)
     val interfaceName: String? = null      // Nome interfaccia (es. wlan0, eth0)
 ) {
     val isWifi: Boolean get() = transport == TransportType.WIFI
