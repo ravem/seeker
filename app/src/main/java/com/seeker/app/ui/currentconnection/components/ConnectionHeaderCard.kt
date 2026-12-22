@@ -48,19 +48,22 @@ fun ConnectionHeaderCard(
             val accent = MaterialTheme.colorScheme.primary
             val title = network.displayName.ifBlank { "Rete connessa" }
 
-            // Hero con gradiente tenue
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                accent.copy(alpha = 0.20f),
-                                accent.copy(alpha = 0.02f),
-                                Color.Transparent
-                            )
+                        Brush.verticalGradient(
+                            0.0f to accent.copy(alpha = 0.18f),
+                            0.35f to accent.copy(alpha = 0.07f),
+                            0.7f to accent.copy(alpha = 0.02f),
+                            1.0f to Color.Transparent
                         )
                     )
+            ) {
+            // Hero
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
                     .padding(16.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -157,6 +160,7 @@ fun ConnectionHeaderCard(
                     DetailRow(label = "Tipo", value = "Ethernet (USB-C)")
                     network.interfaceName?.let { DetailRow(label = "Interfaccia", value = it) }
                 }
+            }
             }
         } else {
             Column(
